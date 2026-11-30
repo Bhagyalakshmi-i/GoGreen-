@@ -1,0 +1,49 @@
+
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# Testing
+/coverage
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+
+# macOS
+.DS_Store
+
+# Debug logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Vercel
+.vercel/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# AI datasets and trained models
+/ai-service/dataset/
+/ai-service/models/
+*.keras
+*.h5

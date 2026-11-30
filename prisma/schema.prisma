@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+enum Role {
+  citizen
+  business
+  admin
+}
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  submissions  Submission[]
+  transactions CoinTransaction[]
+  redemptions  Redemption[]
+}
+model Submission {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  image             String   @db.Text // data URL for now; move to Supabase Storage later
+  category          String
+  predictedCategory String
+  weight            Float
+  confidence        Float
+  status            String   @default("Pending Review")
+  coinsEarned       Int      @default(0)
+  note              String   @default("")
+  createdAt         DateTime @default(now())
+  transaction       CoinTransaction?
+}
+model CoinTransaction {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  type         String      // earned | redeemed
+  amount       Int
+  description  String
+  submissionId String?     @unique // unique => a submission can only be credited once
+  submission   Submission? @relation(fields: [submissionId], references: [id])
+  createdAt    DateTime    @default(now())
+}
+model Business {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  location    String
+  category    String
+  ownerId     String?
+  rewards     Reward[]
+}
+model Reward {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id])
+  title             String
+  description       String
+  coinCost          Int
+  availableQuantity Int
+  active            Boolean  @default(true)
+  redemptions       Redemption[]
+}
+model Redemption {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  rewardId    String
+  reward      Reward   @relation(fields: [rewardId], references: [id])
+  voucherCode String   @unique
+  status      String   @default("Issued")
+  createdAt   DateTime @default(now())
+}

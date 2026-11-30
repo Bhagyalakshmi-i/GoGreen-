@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"; import { prisma } from "@/lib/db"; import { getUser } from "@/lib/session"; import { RATE, Cat } from "@/lib/types";
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const u = await getUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Admin only" }, { status: 403 });
   const { approve } = await req.json();
   if (typeof approve !== "boolean") {
@@ -10,7 +11,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
   try {
     await prisma.$transaction(async tx => {
-      const s = await tx.submission.findUnique({ where: { id: params.id } });
+      const s = await tx.submission.findUnique({ where: { id:id } });
       if (!s || s.status !== "Pending Review") throw new Error("Not reviewable"); // blocks double review
       const coins = approve ? Math.round(s.weight * RATE[s.category as Cat]) : 0;
       const updated = await tx.submission.updateMany({

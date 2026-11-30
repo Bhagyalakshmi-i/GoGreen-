@@ -14,9 +14,8 @@ const sig = (v: string) => {
     .update(v)
     .digest("hex");
 };
-
-export function setSession(id: string) {
-  cookies().set("gg_session", `${id}.${sig(id)}`, {
+export async function setSession(id: string) {
+  (await cookies()).set("gg_session", `${id}.${sig(id)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -25,12 +24,12 @@ export function setSession(id: string) {
   });
 }
 
-export function clearSession() {
-  cookies().delete("gg_session");
+export async function clearSession() {
+  (await cookies()).delete("gg_session");
 }
 
 export async function getUser() {
-  const c = cookies().get("gg_session")?.value;
+  const c = (await cookies()).get("gg_session")?.value;
 
   if (!c) return null;
 

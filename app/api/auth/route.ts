@@ -14,9 +14,10 @@ export async function POST(req: Request) {
     
     const role = b.role; // demo only: lock admin down in production
     const u = await prisma.user.create({ data: { name: b.name, email: b.email, role, passwordHash: await bcrypt.hash(b.password, 10) } });
+
     await setSession(u.id); return NextResponse.json({ user: { id: u.id, role: u.role } });
   }
   const u = await prisma.user.findUnique({ where: { email: b.email || "" } });
   if (!u || !(await bcrypt.compare(b.password || "", u.passwordHash))) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-  setSession(u.id); return NextResponse.json({ user: { id: u.id, role: u.role } });
+  await setSession(u.id); return NextResponse.json({ user: { id: u.id, role: u.role } });
 }

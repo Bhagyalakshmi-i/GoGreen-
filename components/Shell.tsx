@@ -1,9 +1,18 @@
 "use client";
 import Link from "next/link"; import { usePathname, useRouter } from "next/navigation"; import { useEffect } from "react";
-import { LayoutDashboard, Upload, Wallet, Store, ShieldCheck, LogOut, ListChecks, User as UserIcon, Briefcase } from "lucide-react"; import { motion } from "framer-motion"; import { Skeleton } from "./ui";
+import { LayoutDashboard, Upload, Wallet, Store, ShieldCheck, LogOut, ListChecks, User as UserIcon, Briefcase, Trophy } from "lucide-react";
+import { motion } from "framer-motion"; import { Skeleton } from "./ui";
 import { useDB, me, logout, Role } from "@/lib/store";
 const NAV: Record<Role, [string, string, any][]> = {
-  citizen: [["/dashboard", "Overview", LayoutDashboard], ["/upload", "Upload Waste", Upload], ["/contributions", "My Contributions", ListChecks], ["/wallet", "Green Wallet", Wallet], ["/marketplace", "Marketplace", Store], ["/profile", "Profile", UserIcon]],
+  citizen: [
+    ["/dashboard", "Overview", LayoutDashboard],
+    ["/green-hub", "Green Hub", Trophy],
+    ["/upload", "Upload Waste", Upload],
+    ["/contributions", "My Contributions", ListChecks],
+    ["/wallet", "Green Wallet", Wallet],
+    ["/marketplace", "Marketplace", Store],
+    ["/profile", "Profile", UserIcon],
+  ],
   admin: [["/admin", "Admin", ShieldCheck], ["/marketplace", "Marketplace", Store], ["/profile", "Profile", UserIcon]],
   business: [["/business", "Business", Briefcase], ["/marketplace", "Marketplace", Store], ["/profile", "Profile", UserIcon]],
 };

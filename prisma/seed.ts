@@ -1,5 +1,17 @@
-import { PrismaClient } from "@prisma/client"; import bcrypt from "bcryptjs";
-const p = new PrismaClient();
+import "dotenv/config";
+import { PrismaClient } from "../generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import bcrypt from "bcryptjs";
+
+const connectionString = process.env.DIRECT_URL;
+
+if (!connectionString) {
+  throw new Error("DIRECT_URL is not configured");
+}
+
+const adapter = new PrismaPg({ connectionString });
+
+const p = new PrismaClient({ adapter });
 async function main() {
   if (
     process.env.NODE_ENV === "production" ||

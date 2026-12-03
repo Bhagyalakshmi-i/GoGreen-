@@ -47,3 +47,4 @@ __pycache__/
 /ai-service/models/
 *.keras
 *.h5
+/generated/prisma/

@@ -156,3 +156,13 @@ model UserAchievement {
 
   @@unique([userId, badgeKey])
 }
+model LoginAttempt {
+  key           String   @id
+  attempts      Int      @default(0)
+  windowStart   DateTime @default(now())
+  blockedUntil  DateTime?
+  updatedAt     DateTime @updatedAt
+
+  @@index([updatedAt])
+  @@index([blockedUntil])
+}

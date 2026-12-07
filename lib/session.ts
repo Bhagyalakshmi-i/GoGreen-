@@ -3,54 +3,117 @@ import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "./db";
 
-const sig = (v: string) => {
+const COOKIE_NAME = "gg_session";
+
+const SESSION_DURATION = 60 * 60 * 24 * 7;
+
+// Generate a secure session signature
+function sig(value: string): string {
   const secret = process.env.SESSION_SECRET;
 
   if (!secret || secret.length < 32) {
-    throw new Error("A secure SESSION_SECRET is required");
+    throw new Error(
+      "A secure SESSION_SECRET is required"
+    );
   }
 
   return createHmac("sha256", secret)
-    .update(v)
+    .update(value)
     .digest("hex");
-};
+}
+
+// Create a signed session with expiration
 export async function setSession(id: string) {
-  (await cookies()).set("gg_session", `${id}.${sig(id)}`, {
+  const expiresAt =
+    Math.floor(Date.now() / 1000) +
+    SESSION_DURATION;
+
+  const payload = `${id}.${expiresAt}`;
+
+  const signature = sig(payload);
+
+  const token = `${payload}.${signature}`;
+
+  const cookieStore = await cookies();
+
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_DURATION,
   });
 }
 
+// Remove the session cookie
 export async function clearSession() {
-  (await cookies()).delete("gg_session");
+  const cookieStore = await cookies();
+
+  cookieStore.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
+// Validate session and retrieve authenticated user
 export async function getUser() {
-  const c = (await cookies()).get("gg_session")?.value;
+  const cookieStore = await cookies();
 
-  if (!c) return null;
+  const token =
+    cookieStore.get(COOKIE_NAME)?.value;
 
-  const parts = c.split(".");
-  if (parts.length !== 2) return null;
-
-  const [id, s] = parts;
-
-  if (!id || !/^[a-f0-9]{64}$/.test(s)) {
+  if (!token || token.length > 512) {
     return null;
   }
 
+  const parts = token.split(".");
+
+  if (parts.length !== 3) {
+    return null;
+  }
+
+  const [id, expiry, signature] = parts;
+
+  // Validate token format
   if (
-    !timingSafeEqual(
-      Buffer.from(s, "hex"),
-      Buffer.from(sig(id), "hex")
-    )
+    !id ||
+    !/^\d{1,12}$/.test(expiry) ||
+    !/^[a-f0-9]{64}$/.test(signature)
   ) {
     return null;
   }
 
+  const expiresAt = Number(expiry);
+
+  if (!Number.isSafeInteger(expiresAt)) {
+    return null;
+  }
+
+  // Verify signature
+  const expectedSignature = sig(
+    `${id}.${expiry}`
+  );
+
+  const validSignature = timingSafeEqual(
+    Buffer.from(signature, "hex"),
+    Buffer.from(expectedSignature, "hex")
+  );
+
+  if (!validSignature) {
+    return null;
+  }
+
+  // Enforce server-side session expiration
+  const now = Math.floor(Date.now() / 1000);
+
+  if (expiresAt <= now) {
+    return null;
+  }
+
+  // Retrieve the current user from the database
   return prisma.user.findUnique({
     where: { id },
   });

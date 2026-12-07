@@ -42,7 +42,30 @@ export const balance = (db: DB, id: string) => db.txs.filter(t => t.userId === i
 export async function login(email: string, password: string) { const r = await api("/api/auth", "POST", { action: "login", email, password }); if (!r.ok) return null; await refresh(); return r.user as { id: string; role: Role }; }
 export async function register(name: string, email: string, password: string, role: Role) { const r = await api("/api/auth", "POST", { action: "register", name, email, password, role }); if (!r.ok) return null; await refresh(); return r.user as { id: string; role: Role }; }
 export async function logout() { await api("/api/auth", "POST", { action: "logout" }); await refresh(); }
-export async function submitWaste(_userId: string, image: string, category: Cat, weight: number, hint: string, note: string): Promise<Sub | null> { const r = await api("/api/submissions", "POST", { image, category, weight, hint, note }); await refresh(); return r.ok ? r.sub : null; }
+export async function submitWaste(
+  _userId: string,
+  image: string,
+  category: Cat,
+  weight: number,
+  note: string
+): Promise<Sub> {
+  const r = await api("/api/submissions", "POST", {
+    image,
+    category,
+    weight,
+    note,
+  });
+
+  if (!r.ok || !r.sub) {
+    throw new Error(
+      r.error || "Unable to submit waste. Please try again."
+    );
+  }
+
+  await refresh();
+
+  return r.sub as Sub;
+}
 export async function review(id: string, approve: boolean) { await api(`/api/submissions/${id}`, "PATCH", { approve }); await refresh(); }
 export async function redeem(_userId: string, rewardId: string): Promise<string | null> { const r = await api("/api/redeem", "POST", { rewardId }); await refresh(); return r.ok ? r.code : null; }
 

@@ -6,48 +6,57 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
 enum Role {
   citizen
   business
   admin
 }
+
 model User {
-  id           String   @id @default(cuid())
+  id           String            @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String            @unique
   passwordHash String
   role         Role
-  createdAt    DateTime @default(now())
+  createdAt    DateTime          @default(now())
   submissions  Submission[]
   transactions CoinTransaction[]
   redemptions  Redemption[]
+  challenges   UserChallenge[]
+  achievements UserAchievement[]
 }
+
 model Submission {
-  id                String   @id @default(cuid())
+  id                String           @id @default(cuid())
   userId            String
-  user              User     @relation(fields: [userId], references: [id])
-  image             String   @db.Text // data URL for now; move to Supabase Storage later
+  user              User             @relation(fields: [userId], references: [id])
+  image             String           @db.Text // data URL for now; move to Supabase Storage later
   category          String
   predictedCategory String
   weight            Float
   confidence        Float
-  status            String   @default("Pending Review")
-  coinsEarned       Int      @default(0)
-  note              String   @default("")
-  createdAt         DateTime @default(now())
+  status            String           @default("Pending Review")
+  coinsEarned       Int              @default(0)
+  note              String           @default("")
+  createdAt         DateTime         @default(now())
   transaction       CoinTransaction?
 }
+
 model CoinTransaction {
-  id           String      @id @default(cuid())
-  userId       String
-  user         User        @relation(fields: [userId], references: [id])
-  type         String      // earned | redeemed
-  amount       Int
-  description  String
-  submissionId String?     @unique // unique => a submission can only be credited once
-  submission   Submission? @relation(fields: [submissionId], references: [id])
-  createdAt    DateTime    @default(now())
+  id                    String         @id @default(cuid())
+  userId                String
+  user                  User           @relation(fields: [userId], references: [id])
+  type                  String // earned | redeemed
+  amount                Int
+  description           String
+  submissionId          String?        @unique // unique => a submission can only be credited once
+  submission            Submission?    @relation(fields: [submissionId], references: [id])
+  createdAt             DateTime       @default(now())
+  challengeCompletionId String?        @unique
+  challengeCompletion   UserChallenge? @relation(fields: [challengeCompletionId], references: [id])
 }
+
 model Business {
   id          String   @id @default(cuid())
   name        String
@@ -57,17 +66,19 @@ model Business {
   ownerId     String?
   rewards     Reward[]
 }
+
 model Reward {
-  id                String   @id @default(cuid())
+  id                String       @id @default(cuid())
   businessId        String
-  business          Business @relation(fields: [businessId], references: [id])
+  business          Business     @relation(fields: [businessId], references: [id])
   title             String
   description       String
   coinCost          Int
   availableQuantity Int
-  active            Boolean  @default(true)
+  active            Boolean      @default(true)
   redemptions       Redemption[]
 }
+
 model Redemption {
   id          String   @id @default(cuid())
   userId      String
@@ -77,4 +88,71 @@ model Redemption {
   voucherCode String   @unique
   status      String   @default("Issued")
   createdAt   DateTime @default(now())
+}
+
+enum ChallengePeriod {
+  ONCE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ChallengeMetric {
+  CONTRIBUTION_COUNT
+  TOTAL_WEIGHT
+  CATEGORY_WEIGHT
+  DISTINCT_CATEGORIES
+  WEEKLY_STREAK
+}
+
+model Challenge {
+  id          String          @id @default(cuid())
+  title       String
+  description String
+  icon        String          @default("🌱")
+  metric      ChallengeMetric
+  period      ChallengePeriod
+  target      Float
+  category    String?
+  bonusCoins  Int
+  active      Boolean         @default(true)
+  startsAt    DateTime        @default(now())
+  endsAt      DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  participants UserChallenge[]
+
+  @@index([active, startsAt, endsAt])
+}
+
+model UserChallenge {
+  id           String    @id @default(cuid())
+  userId       String
+  challengeId  String
+  periodKey    String
+  progress     Float     @default(0)
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  bonusAwarded Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id])
+  challenge   Challenge        @relation(fields: [challengeId], references: [id])
+  transaction CoinTransaction?
+
+  @@unique([userId, challengeId, periodKey])
+  @@index([userId, completed])
+}
+
+model UserAchievement {
+  id         String   @id @default(cuid())
+  userId     String
+  badgeKey   String
+  unlockedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, badgeKey])
 }

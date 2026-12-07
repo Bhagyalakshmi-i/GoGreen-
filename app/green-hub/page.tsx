@@ -2,6 +2,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import GreenChallenges from "@/components/GreenChallenges";
+import type { GreenHubData } from "@/lib/types";
 import Shell, { Card, Stat } from "@/components/Shell";
 import { Skeleton } from "@/components/ui";
 import { useDB, me, balance } from "@/lib/store";
@@ -20,12 +23,140 @@ export default function GreenHub() {
   const db = useDB();
   const u = db && me(db);
 
+  const userId = u?.role === "citizen" ? u.id : null;
+
+  const [challengeData, setChallengeData] =
+    useState<GreenHubData | null>(null);
+
+  const [challengeError, setChallengeError] =
+    useState("");
+
+  const [challengeLoading, setChallengeLoading] =
+    useState(true);
+
+  const [loadedUserId, setLoadedUserId] =
+    useState<string | null>(null);
+
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    if (!userId) {
+      setChallengeData(null);
+      setLoadedUserId(null);
+      return;
+    }
+
+    let active = true;
+    let loading = false;
+    let resetTimer: ReturnType<typeof setTimeout>;
+
+    const controller = new AbortController();
+
+    setChallengeData(null);
+    setLoadedUserId(null);
+    setChallengeLoading(true);
+
+    async function loadChallenges() {
+      if (!active || loading) return;
+
+      loading = true;
+
+      try {
+        const response = await fetch("/api/challenges", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load challenges");
+        }
+
+        const data: GreenHubData = await response.json();
+
+        if (!active) return;
+
+        setChallengeData(data);
+        setLoadedUserId(userId);
+        setChallengeError("");
+
+        clearTimeout(resetTimer);
+
+        const serverTime =
+          new Date(data.serverTime).getTime();
+
+        const upcomingResets = data.challenges
+          .filter(c => c.resetsAt !== null)
+          .map(c => new Date(c.resetsAt!).getTime())
+          .filter(time => time > serverTime);
+
+        if (upcomingResets.length > 0) {
+          const delay =
+            Math.min(...upcomingResets) - serverTime;
+
+          resetTimer = setTimeout(
+            loadChallenges,
+            Math.min(delay + 1000, 2147483647)
+          );
+        }
+
+      } catch (error) {
+        if (!active || controller.signal.aborted) return;
+
+        console.error("Challenge loading failed:", error);
+
+        setChallengeError(
+          "Unable to load challenges. Please try again."
+        );
+
+      } finally {
+        loading = false;
+
+        if (active) {
+          setChallengeLoading(false);
+        }
+      }
+    }
+
+    loadChallenges();
+
+    window.addEventListener("focus", loadChallenges);
+    window.addEventListener("gg-db", loadChallenges);
+
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(resetTimer);
+
+      window.removeEventListener("focus", loadChallenges);
+      window.removeEventListener("gg-db", loadChallenges);
+    };
+
+  }, [userId, retryCount]);
+
+  const greenData =
+    loadedUserId === userId ? challengeData : null;
+
   const mine = db && u
     ? db.subs.filter(s => s.userId === u.id)
     : [];
 
   const stats = getGreenStats(mine);
+  const unlockedBadgeKeys = new Set(
+    greenData?.achievements.map(
+      achievement => achievement.badgeKey
+    ) ?? []
+  );
 
+  const permanentAchievements =
+    stats.achievements.map(badge => ({
+      ...badge,
+      unlocked: unlockedBadgeKeys.has(badge.id),
+    }));
+
+  const permanentUnlockedCount =
+    permanentAchievements.filter(
+      badge => badge.unlocked
+    ).length;
   return (
     <Shell role="citizen">
       {!db || !u ? (
@@ -137,7 +268,11 @@ export default function GreenHub() {
 
             <Stat
               label="Badges unlocked"
-              value={`${stats.unlockedCount}/${stats.achievements.length}`}
+              value={
+              greenData
+                ? `${permanentUnlockedCount}/${permanentAchievements.length}`
+                 : "—"
+                    }
             />
           </div>
 
@@ -232,7 +367,27 @@ export default function GreenHub() {
               </div>
             </Card>
           </div>
+                {/* Green Challenges */}
 
+{challengeError ? (
+  <Card>
+    <p className="text-sm text-red-600">
+      {challengeError}
+    </p>
+
+    <button
+      type="button"
+      onClick={() => setRetryCount(count => count + 1)}
+      className="mt-3 rounded-full bg-[#3A8D5D] px-5 py-2 text-sm text-white"
+    >
+      Try again
+    </button>
+  </Card>
+) : challengeLoading || !greenData ? (
+  <Skeleton className="h-64" />
+) : (
+  <GreenChallenges data={greenData} />
+)}
           {/* Achievements */}
           <Card>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -248,13 +403,14 @@ export default function GreenHub() {
               </div>
 
               <span className="rounded-full bg-[#A8D5B5]/40 px-4 py-2 text-sm font-semibold">
-                {stats.unlockedCount} of {stats.achievements.length} unlocked
-              </span>
+              {greenData
+  ? `${permanentUnlockedCount} of ${permanentAchievements.length} unlocked`
+  : "Achievements unavailable"}
+                        </span>
             </div>
 
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {stats.achievements.map(badge => (
-                <div
+            {greenData && permanentAchievements.map(badge => (                <div
                   key={badge.id}
                   className={`relative rounded-2xl border p-4 text-center transition-all ${
                     badge.unlocked

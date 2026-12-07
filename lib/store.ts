@@ -8,7 +8,30 @@ async function api(path: string, method = "GET", body?: unknown) {
   const r = await fetch(path, { method, cache: "no-store", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); return { ok: r.ok, ...j } as any;
 }
-export async function refresh() { cache = await (await fetch("/api/db", { cache: "no-store" })).json(); window.dispatchEvent(new Event("gg-db")); }
+
+export async function refresh() {
+  try {
+    const response = await fetch("/api/db", {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Database request failed: ${response.status}`
+      );
+    }
+
+    const data = await response.json();
+
+    cache = data;
+
+    window.dispatchEvent(new Event("gg-db"));
+
+  } catch (error) {
+    console.error("Failed to refresh database:", error);
+  }
+}
+
 export function useDB(): DB | null {
   const [db, set] = useState<DB | null>(cache ? { ...cache } : null);
   useEffect(() => { const f = () => cache && set({ ...cache }); window.addEventListener("gg-db", f); refresh(); return () => window.removeEventListener("gg-db", f); }, []);
